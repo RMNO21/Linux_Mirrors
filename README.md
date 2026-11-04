@@ -1,83 +1,156 @@
-# Linux Mirrors (IranMirrors.sh)
+# Linux Mirrors (IranMirrors) 🇮🇷 ⚡
 
-A cross‑distribution, smart mirror manager designed for Linux users operating under Iran's internet blackout. It automatically tests and selects the fastest accessible local mirrors for your distribution, ensuring your system can be updated and maintained even when international access is severed.
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![Platform: Linux](https://img.shields.io/badge/Platform-Ubuntu%20%7C%20Debian%20%7C%20Arch%20%7C%20RHEL-orange.svg)](#)
+[![Network Resilience](https://img.shields.io/badge/Resilience-Dual--Tier%20Failover-success.svg)](#)
+[![Version](https://img.shields.io/badge/Version-2.5.0-brightgreen.svg)](#)
 
-## ✨ Features
+> **مکانیزم دومرحله‌ای و هوشمند مدیریت مخازن لینوکس در شرایط محدودیت‌های اینترنت ایران**  
+> Smart, cross-distribution Linux mirror manager and resilience engine designed for Iranian network conditions, internet shutdowns (اینترنت ملی), and international filtering.
 
-- **🖥️ Multi‑Distribution Support** – Auto‑detects and configures sources for APT (Debian/Ubuntu), YUM/DNF (RHEL/Rocky/AlmaLinux), and Pacman (Arch/Manjaro).
-- **⚡ Smart Testing** – Tests latency and availability of dozens of local mirrors using HTTP checks and ping, then selects the top 4 fastest options.
-- **🛡️ Safe & Automatic Backups** – Creates a timestamped backup of your original sources before making any changes.
-- **🔄 One‑Command Restore** – Easily revert to your previous configuration with the `--restore` flag.
+---
 
-## 🚀 Quick Start: One‑Line Install & Run
+## 🌟 چرا به این ابزار نیاز داریم؟ (The Core Problem)
 
-**As `root` or with `sudo`**, copy and paste this command into your terminal:
+در شرایط اینترنت ایران، کاربران لینوکس با دو سناریوی متضاد و چالش‌برانگیز روبرو هستند:
 
-```bash
-curl -s -o /tmp/IranMirrors.sh https://raw.githubusercontent.com/RMNO21/Linux_Mirrors/main/IranMirrors.sh && sudo bash /tmp/IranMirrors.sh
+1. **در زمان قطعی اینترنت بین‌الملل (اینترنت ملی / Blackout)**:
+   - مخازن رسمی خارج از کشور (`archive.ubuntu.com`، `deb.debian.org` و ...) کاملاً مسدود و غیرقابل دسترس می‌شوند.
+   - تنظیمات پیش‌فرض APT دارای تایم‌اوت طولانی (۳۰ تا ۱۲۰ ثانیه) هستند؛ در نتیجه دستور `apt update` یا نصب نرم‌افزارها برای دقایق طولانی معلق مانده و با خطا متوقف می‌شود.
+   - مخازن داخلی ایران (بر بستر شبکه ملی اطلاعات / IXP) در دسترس هستند.
+
+2. **در زمان اتصال عادی اینترنت (یا استفاده از فیلترشکن / VPN)**:
+   - مخازن داخلی ایران ممکن است با تأخیر همگام‌سازی (Sync Lag) مواجه باشند، بسته‌های امنیتی صفر-روزه (Zero-day CVE) را به موقع دریافت نکنند یا برخی معماری‌ها و بسته‌ها در آنها ناقص باشد.
+   - مخازن رسمی بین‌المللی همیشه ۱۰۰٪ به‌روز، معتبر و کامل هستند.
+
+### 💡 راه‌حل هوشمند IranMirrors 2.5:
+این پروژه یک **مکانیزم دومرحله‌ای (Dual-Tier Hybrid Architecture)** را پیاده‌سازی می‌کند:
+- **در زمان عادی (اینترنت بین‌الملل وصل است)**: برای حداکثر سرعت دانلود، ترافیک نیم‌بها و پینگ پایین، اولویت اول به سریع‌ترین مخازن تأییدشده ایران اختصاص می‌یابد؛ اما در عین حال مخازن رسمی بین‌المللی به عنوان لایه پشتیبان (Fallback) و مرجع اصلی بسته‌های امنیتی همیشه فعال می‌مانند. اگر بسته‌ای در سرور ایرانی موجود نباشد، APT بدون وقفه آن را از مخزن اصلی دریافت می‌کند!
+- **در زمان قطعی بین‌الملل (اینترنت ملی)**: با فعال شدن هوک پویا (`APT::Update::Pre-Invoke`) و کاهش تایم‌اوت به ۳ ثانیه، سیستم بدون حتی یک ثانیه معطلی بسته‌ها را تماماً از سرورهای داخلی تأمین می‌کند.
+
+---
+
+## 🏗️ ساختار معماری دومرحله‌ای (Architecture)
+
+```mermaid
+flowchart TD
+    A["کاربر: apt update یا apt install"] --> B["هوک پویا (< 50ms) Pre-Invoke Hook"]
+    B --> C{"بررسی وضعیت اینترنت\n(وضعیت بین‌الملل vs ملی)"}
+    C -->|"اینترنت بین‌الملل فعال است"| D["حالت Hybrid Dual-Tier\n• لایه ۱ (اولویت ۱۰): سرورهای پرسرعت ایرانی\n• لایه ۲ (اولویت ۲۰): مخزن رسمی اوبونتو/دبیان\n• لایه امنیتی: سرور رسمی امنیت Canonical"]
+    C -->|"اینترنت ملی / بین‌الملل قطع است"| E["حالت National Intranet\n• فقط سرورهای داخلی فعال می‌شوند\n• حذف سرورهای خارجی مسدود\n• تایم‌اوت ۳ ثانیه‌ای جهت جلوگیری از Hang"]
+    D --> F["موتور native انتخاب مخزن APT (apt-transport-mirror)"]
+    E --> F
+    F --> G["دریافت فوق‌سریع و پایدار بسته‌ها بدون خطا"]
 ```
 
-The script will:
-1.  Detect your operating system.
-2.  Test a curated list of Iranian and accessible local mirrors.
-3.  Automatically update your source lists with the fastest ones.
+---
 
-## 🔧 Manual Usage
+## ✨ قابلیت‌های کلیدی (Features)
 
-1.  **Clone the repository:**
-    ```bash
-    git clone https://github.com/RMNO21/Linux_Mirrors.git
-    cd Linux_Mirrors
-    ```
+- **🔄 مکانیزم دومرحله‌ای (Dual-Tier Fallback)**: ترکیب همزمان مخازن پرسرعت داخلی با مخازن مرجع جهانی بدون ایجاد خطای مخازن تکراری.
+- **⚡ بنچمارک چندنخی و همزمان (Ultra-Fast Benchmark)**: تست همزمان ده‌ها مخزن در کمتر از ۳ ثانیه و رتبه‌بندی دقیق بر اساس Latency و در دسترس بودن Release اختصاصی توزیع شما.
+- **🛡️ بهینه‌سازی تایم‌اوت APT**: کاهش زمان تلف‌شده برای هاست‌های مسدود از ۱۲۰ ثانیه به ۳ ثانیه (`Acquire::Connect-Timeout "3"`).
+- **📦 پشتیبانی از قالب نوین اوبونتو ۲۴.۰۴ و ۲۶.۰۴ (DEB822)**: سازگاری کامل با فایل‌های `.sources` و همچنین قالب کلاسیک `sources.list`.
+- **🐧 چندتوزیعی (Multi-Distribution)**: پشتیبانی خودکار از Ubuntu، Debian، Arch Linux / Manjaro، Fedora / Rocky / AlmaLinux.
+- **💾 پشتیبان‌گیری و بازگشت با یک کلیک**: تهیه بکاپ خودکار زمان‌بندی‌شده قبل از هرگونه تغییر در `/var/backups/iran-mirrors` و امکان بازگردانی فوری با سوئیچ `--restore`.
+- **🔍 هوک هوشمند APT Pre-Invoke**: بررسی وضعیت اتصال قبل از هر `apt update` بدون ایجاد بار اضافی روی سیستم (حافظه کش محلی با TTL پنج دقیقه).
 
-2.  **Make the script executable:**
-    ```bash
-    chmod +x IranMirrors.sh
-    ```
+---
 
-3.  **Run the script as root:**
-    ```bash
-    sudo ./IranMirrors.sh
-    ```
+## 🚀 شروع سریع با یک دستور (Quick Start)
 
-## 📋 How It Works
+با دسترسی `root` یا `sudo`، دستور زیر را در ترمینال اجرا کنید:
 
-1. Detection: Identifies your OS, version, and codename from /etc/os-release.
+```bash
+curl -sSL https://raw.githubusercontent.com/RMNO21/Linux_Mirrors/main/IranMirrors.sh | sudo bash -s -- --auto
+```
 
-2. Backup: Your current sources are backed up to /var/backups/mirrorgpt/ with a timestamp.
+این دستور به صورت خودکار:
+1. توزیع و نگارش لینوکس شما را شناسایی می‌کند.
+2. وضعیت شبکه (اینترنت بین‌الملل یا اینترنت ملی) را بررسی می‌نماید.
+3. تمامی سرورهای فعال ایرانی و رسمی را به صورت موازی بنچمارک می‌کند.
+4. فایل‌های پیکربندی دومرحله‌ای APT را همراه با هوک پویا و تایم‌اوت‌های بهینه تنظیم می‌کند.
 
-3. Probing: Each mirror is tested with a release-specific HTTP probe (e.g., dists/noble/Release for Ubuntu 24.04) to verify it carries your distribution.
+---
 
-4. Scoring: Mirrors are ranked by ping latency (fallback: curl response time).
+## 🔧 استفاده دستی و دستورات CLI
 
-5. Selection: The top 2 fastest mirrors that pass HTTP checks are selected.
+```bash
+# کلون کردن مخزن
+git clone https://github.com/RMNO21/Linux_Mirrors.git
+cd Linux_Mirrors
+chmod +x IranMirrors.sh
 
-6. Configuration: Source files are rewritten using the appropriate format for your OS.
+# نصب دائمی دستور در مسیر سیستم (/usr/local/bin/iran-mirrors)
+sudo ./IranMirrors.sh --install
 
-7. Cleanup: Old conflicting source files are disabled, not deleted.
+# اجرای خودکار حالت دومرحله‌ای (Hybrid)
+sudo iran-mirrors --auto
 
-## 🗺️ Included Mirrors
+# بنچمارک و نمایش جدول پینگ مخازن
+iran-mirrors --bench
 
-The script contains a curated, static list of active local mirrors within Iran or accessible via the national intranet. This list is regularly updated and includes providers such as:
+# مشاهده وضعیت فعلی شبکه و مخازن فعال
+iran-mirrors --status
 
-- `mirror.shatel.ir`
-- `repo-portal.ito.gov.ir`
-- `arvancloud.ir`
-- `linuxmirrors.ir`
-- `repo.iut.ac.ir`
+# بازگردانی به تنظیمات پیش‌فرض و اولیه سیستم
+sudo iran-mirrors --restore
+```
 
-*(A full list can be found within the `MIRRORS_UBUNTU`, `MIRRORS_DEBIAN`, etc., arrays in the script.)*
+### 📋 راهنمای گزینه‌های خط فرمان (CLI Options)
 
-## 🤝 Contributing
+| سوئیچ | توضیحات |
+| :--- | :--- |
+| `--auto` | پیکربندی خودکار حالت هوشمند Dual-Tier با سریع‌ترین مخازن |
+| `--mode hybrid` | فعال‌سازی حالت پیش‌فرض (مخازن ایرانی پرسرعت + مخازن رسمی پشتیبان) |
+| `--mode iran` | اجبار به استفاده از مخازن داخلی (مناسب زمان قطعی کامل) |
+| `--mode official` | بازگشت به مخازن اصلی جهانی |
+| `--bench` یا `--test` | تست و اندازه‌گیری پینگ و درستی تمام مخازن |
+| `--status` | نمایش وضعیت اتصال شبکه، نوع اینترنت و تنظیمات فعال APT |
+| `--install` | نصب ابزار به صورت دستور سیستمی `iran-mirrors` و نصب هوک‌ها |
+| `--restore` | بازگردانی تنظیمات از آخرین نسخه پشتیبان |
 
-If you know of a new or updated local mirror that should be added to the list, please open an issue or submit a pull request. **Your contribution helps keep the community connected.**
+---
 
-## ⚖️ License
+## 📊 مقایسه عملکرد (Comparison Table)
 
-This project is licensed under the **GNU General Public License v3.0**. See the [LICENSE](LICENSE) file for details.
+| ویژگی | تنظیمات پیش‌فرض APT | ابزارهای سنتی سوئیچ مخزن | IranMirrors 2.5 (این پروژه) |
+| :--- | :---: | :---: | :---: |
+| دسترسی در زمان اینترنت ملی | ❌ معلق و با خطا | ✔️ فقط سرور ایرانی | ✔️ کامل و بدون وقفه |
+| دریافت آپدیت‌ها در اینترنت عادی | ✔️ کامل | ⚠️ ممکن است ناقص/با تأخیر باشد | ✔️ ۱۰۰٪ کامل با پشتیبان رسمی |
+| زمان انتظار هنگام قطعی سرور | ۱۲۰ ثانیه | ۱۲۰ ثانیه | **۳ ثانیه** (Failover فوری) |
+| هشدار مخازن تکراری (Duplicate) | ندارد | ⚠️ شایع | ❌ بدون خطا (به‌کارگیری `mirror+file:`) |
+| پایش خودکار وضعیت شبکه | ❌ ندارد | ❌ ندارد | ✔️ هوک پویا (`Pre-Invoke`) |
+| بنچمارک موازی مخازن | ❌ ندارد | کند و ترتیبی (~۶۰ ثانیه) | **موازی و فوق‌سریع (< ۳ ثانیه)** |
 
-## 📡 Community & Awareness
+---
 
-#InternetShutdown #IranInternetShutdown #DigitalBlackoutIran #IranDigitalBlackout #Whitelisted_Line #IRanASignalProxy #SOSIran
+## 🌐 سرورهای ایرانی پشتیبانی‌شده (Included Active Mirrors)
 
+لیست مخازن به طور منظم تست و اعتبارسنجی می‌شوند:
+- **دانشگاه صنعتی اصفهان (IUT)**: `https://repo.iut.ac.ir`
+- **ابر مبین‌هاست (MobinHost)**: `https://mirror.mobinhost.com`
+- **ایران‌سرور (IranServer)**: `https://mirror.iranserver.com`
+- **سینداد (Sindad Cloud)**: `https://ir.ubuntu.sindad.cloud`
+- **لینوکس‌میرورز (LinuxMirrors.ir)**: `https://linuxmirrors.ir`
+- **ابر آروان (ArvanCloud)**: `https://arvancloud.ir`
+- **کیمیاهاست (KimiaHost)**: `https://ubuntu-mirror.kimiahost.com`
+- **شاتل (Shatel)**: `https://mirror.shatel.ir`
 
+---
+
+## 📚 مستندات تخصصی (Technical Documentation)
+
+برای مطالعه جزئیات فنی عمیق‌تر:
+- 📖 [راهنمای معماری همگام‌سازی و پروتکل‌ها (Architecture)](docs/MIRROR_SYNC_ARCHITECTURE.md)
+- 📡 [راهنمای مسیریابی، رفع آلودگی DNS و کاهش خطاهای DPI (Network Routing)](docs/NETWORK_ROUTING_GUIDE.md)
+
+---
+
+## 🤝 مشارکت (Contributing)
+
+اگر سرور یا میرور جدیدی در ایران راه‌اندازی شده یا آدرس سروری تغییر کرده است، با ارسال Pull Request یا Issue در گیتهاب به کامل‌تر شدن این ابزار کمک کنید.
+
+## ⚖️ مجوز (License)
+
+این پروژه تحت مجوز **GNU General Public License v3.0** منتشر شده است. اطلاعات بیشتر در فایل [LICENSE](LICENSE).

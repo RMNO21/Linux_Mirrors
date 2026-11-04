@@ -1,0 +1,13 @@
+[Unit]
+Description=IranMirrors - Dual-Tier Linux Mirror Resilience Sync
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/iran-mirrors --auto
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
