@@ -10,6 +10,11 @@
 
 ---
 
+
+<p align="center">
+  <img src="assets/cli_preview.png" alt="IranMirrors CLI Preview" width="90%" />
+</p>
+
 ## 🌟 چرا به این ابزار نیاز داریم؟ (The Core Problem)
 
 در شرایط اینترنت ایران، کاربران لینوکس با دو سناریوی متضاد و چالش‌برانگیز روبرو هستند:
